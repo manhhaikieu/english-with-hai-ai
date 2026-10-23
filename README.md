@@ -1,8 +1,8 @@
 # EnglishWithHai AI
 
-Internal FastAPI service that evaluates Vietnamese-to-English writing exercises with a
-schema-constrained LLM response. The Yii application remains responsible for users, courses,
-progress, completion rules, and persistence.
+Internal FastAPI service that generates four-skill English activities and evaluates
+Vietnamese-to-English writing exercises with schema-constrained LLM responses. The Yii
+application remains responsible for users, courses, progress, completion rules, and persistence.
 
 ## Requirements
 
@@ -43,9 +43,15 @@ tier and low latency; quotas and data-use terms are controlled by Google.
 
 - `GET /health/live`
 - `GET /health/ready`
+- `GET /api/v1/system/capabilities`
+- `POST /api/v1/reading/generate`
+- `POST /api/v1/reading/evaluate`
+- `POST /api/v1/listening/generate`
+- `POST /api/v1/writing/generate`
+- `POST /api/v1/speaking/generate`
 - `POST /api/v1/writing/evaluate`
 
-The evaluation endpoint requires `Authorization: Bearer <AI_INTERNAL_API_KEY>`.
+Every `/api/v1` endpoint requires `Authorization: Bearer <AI_INTERNAL_API_KEY>`.
 
 ```json
 {
@@ -71,7 +77,14 @@ AI_WRITING_ENABLED=true
 AI_WRITING_ENDPOINT=http://127.0.0.1:8090/api/v1/writing/evaluate
 AI_WRITING_INTERNAL_API_KEY=<same value as AI_INTERNAL_API_KEY>
 AI_WRITING_TIMEOUT=15
+AI_API_ENABLED=true
+AI_API_BASE_URL=http://127.0.0.1:8090
+AI_API_INTERNAL_KEY=<same value as AI_INTERNAL_API_KEY>
+AI_API_TIMEOUT=30
 ```
+
+The generic `AI_API_*` settings are used by four-skill activity generation. During migration,
+Yii can reuse the legacy Writing internal key when `AI_API_INTERNAL_KEY` is not set.
 
 Keep the endpoint on a private network in production. The browser must call Yii; it must never
 call this service or an LLM provider directly.

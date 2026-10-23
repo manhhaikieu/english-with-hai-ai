@@ -6,6 +6,7 @@ import httpx
 from pydantic import ValidationError
 
 from app.providers.base import EvaluationProvider, ProviderError
+from app.schemas.activity import ProviderGeneratedActivity
 from app.schemas.writing import ProviderEvaluation
 
 FEEDBACK_CATEGORIES = ["meaning", "grammar", "naturalness", "vocabulary", "mechanics"]
@@ -53,6 +54,57 @@ GEMINI_EVALUATION_SCHEMA = {
     "required": ["subscores", "strengths", "improvements"],
 }
 
+GEMINI_ACTIVITY_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "title": {"type": "string"},
+        "instruction": {"type": "string"},
+        "passage": {"type": "string"},
+        "transcript": {"type": "string"},
+        "source_text": {"type": "string"},
+        "focus_words": {
+            "type": "array",
+            "maxItems": 12,
+            "items": {"type": "string"},
+        },
+        "reference_answer": {"type": "string"},
+        "prompt": {"type": "string"},
+        "target_seconds": {"type": "integer", "minimum": 0, "maximum": 300},
+        "questions": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+                "type": "object",
+                "properties": {
+                    "id": {"type": "string"},
+                    "prompt": {"type": "string"},
+                    "options": {
+                        "type": "array",
+                        "minItems": 2,
+                        "maxItems": 4,
+                        "items": {"type": "string"},
+                    },
+                    "answer": {"type": "string"},
+                    "explanation": {"type": "string"},
+                },
+                "required": ["id", "prompt", "options", "answer", "explanation"],
+            },
+        },
+    },
+    "required": [
+        "title",
+        "instruction",
+        "passage",
+        "transcript",
+        "source_text",
+        "focus_words",
+        "reference_answer",
+        "prompt",
+        "target_seconds",
+        "questions",
+    ],
+}
+
 
 class GeminiProvider(EvaluationProvider):
     name = "gemini"
@@ -77,6 +129,37 @@ class GeminiProvider(EvaluationProvider):
         self.transport = transport
 
     async def evaluate(self, system_prompt: str, user_prompt: str) -> ProviderEvaluation:
+        try:
+            content = await self._generate_json(
+                system_prompt,
+                user_prompt,
+                GEMINI_EVALUATION_SCHEMA,
+            )
+            return ProviderEvaluation.model_validate_json(content)
+        except (httpx.HTTPError, KeyError, TypeError, ValueError, ValidationError) as exception:
+            raise ProviderError("Gemini returned an invalid evaluation.") from exception
+
+    async def generate_activity(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+    ) -> ProviderGeneratedActivity:
+        try:
+            content = await self._generate_json(
+                system_prompt,
+                user_prompt,
+                GEMINI_ACTIVITY_SCHEMA,
+            )
+            return ProviderGeneratedActivity.model_validate_json(content)
+        except (httpx.HTTPError, KeyError, TypeError, ValueError, ValidationError) as exception:
+            raise ProviderError("Gemini returned an invalid activity.") from exception
+
+    async def _generate_json(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        response_schema: Mapping[str, Any],
+    ) -> str:
         payload = {
             "system_instruction": {"parts": [{"text": system_prompt}]},
             "contents": [
@@ -91,23 +174,19 @@ class GeminiProvider(EvaluationProvider):
                 "responseFormat": {
                     "text": {
                         "mimeType": "APPLICATION_JSON",
-                        "schema": GEMINI_EVALUATION_SCHEMA,
+                        "schema": response_schema,
                     }
                 },
             },
         }
 
-        try:
-            async with httpx.AsyncClient(
-                timeout=self.timeout_seconds,
-                transport=self.transport,
-            ) as client:
-                response = await self._post_with_retry(client, payload)
-                response.raise_for_status()
-                content = self._extract_text(response.json())
-            return ProviderEvaluation.model_validate_json(content)
-        except (httpx.HTTPError, KeyError, TypeError, ValueError, ValidationError) as exception:
-            raise ProviderError("Gemini returned an invalid evaluation.") from exception
+        async with httpx.AsyncClient(
+            timeout=self.timeout_seconds,
+            transport=self.transport,
+        ) as client:
+            response = await self._post_with_retry(client, payload)
+            response.raise_for_status()
+            return self._extract_text(response.json())
 
     async def _post_with_retry(
         self,

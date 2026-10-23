@@ -2,7 +2,24 @@ from fastapi import HTTPException, Request, status
 
 from app.providers.base import ProviderConfigurationError
 from app.providers.factory import create_provider
+from app.services.activity_generator import ActivityGenerator
 from app.services.writing_evaluator import WritingEvaluator
+
+
+def get_activity_generator(request: Request) -> ActivityGenerator:
+    if request.app.state.activity_generator is not None:
+        return request.app.state.activity_generator
+
+    try:
+        provider = create_provider(request.app.state.settings)
+    except ProviderConfigurationError as exception:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exception),
+        ) from exception
+
+    request.app.state.activity_generator = ActivityGenerator(provider)
+    return request.app.state.activity_generator
 
 
 def get_writing_evaluator(request: Request) -> WritingEvaluator:

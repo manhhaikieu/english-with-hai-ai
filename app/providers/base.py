@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
 
+from app.schemas.activity import ProviderGeneratedActivity
 from app.schemas.writing import ProviderEvaluation
 
 
@@ -18,3 +19,11 @@ class EvaluationProvider(ABC):
     @abstractmethod
     async def evaluate(self, system_prompt: str, user_prompt: str) -> ProviderEvaluation:
         """Return one schema-validated writing evaluation."""
+
+    async def generate_activity(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+    ) -> ProviderGeneratedActivity:
+        """Return one schema-validated activity."""
+        raise ProviderError("The configured provider does not support activity generation.")
