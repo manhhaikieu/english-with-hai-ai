@@ -1,0 +1,21 @@
+from fastapi import HTTPException, Request, status
+
+from app.providers.base import ProviderConfigurationError
+from app.providers.factory import create_provider
+from app.services.writing_evaluator import WritingEvaluator
+
+
+def get_writing_evaluator(request: Request) -> WritingEvaluator:
+    if request.app.state.evaluator is not None:
+        return request.app.state.evaluator
+
+    try:
+        provider = create_provider(request.app.state.settings)
+    except ProviderConfigurationError as exception:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exception),
+        ) from exception
+
+    request.app.state.evaluator = WritingEvaluator(provider)
+    return request.app.state.evaluator

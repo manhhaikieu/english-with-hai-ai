@@ -1,0 +1,1 @@
+"""EnglishWithHai AI service."""

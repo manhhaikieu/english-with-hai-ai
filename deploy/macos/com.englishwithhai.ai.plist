@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.englishwithhai.ai</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Users/kieumanhhai/english-with-hai-ai/.venv/bin/python</string>
+        <string>-m</string>
+        <string>uvicorn</string>
+        <string>app.main:app</string>
+        <string>--host</string>
+        <string>127.0.0.1</string>
+        <string>--port</string>
+        <string>8090</string>
+    </array>
+
+    <key>WorkingDirectory</key>
+    <string>/Users/kieumanhhai/english-with-hai-ai</string>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/opt/homebrew/bin:/usr/bin:/bin</string>
+    </dict>
+
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>ThrottleInterval</key>
+    <integer>5</integer>
+
+    <key>StandardOutPath</key>
+    <string>/Users/kieumanhhai/english-with-hai-ai/runtime/ai.stdout.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/kieumanhhai/english-with-hai-ai/runtime/ai.stderr.log</string>
+</dict>
+</plist>
