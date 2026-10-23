@@ -1,4 +1,6 @@
 import asyncio
+import base64
+import binascii
 from collections.abc import Mapping
 from typing import Any
 
@@ -120,6 +122,7 @@ class GeminiProvider(EvaluationProvider):
         max_output_tokens: int,
         base_url: str = "https://generativelanguage.googleapis.com/v1beta",
         transport: httpx.AsyncBaseTransport | None = None,
+        voice: str = "Kore",
     ) -> None:
         self.api_key = api_key
         self.model = model
@@ -127,6 +130,7 @@ class GeminiProvider(EvaluationProvider):
         self.max_output_tokens = max_output_tokens
         self.base_url = base_url.rstrip("/")
         self.transport = transport
+        self.voice = voice
 
     async def evaluate(self, system_prompt: str, user_prompt: str) -> ProviderEvaluation:
         try:
@@ -153,6 +157,58 @@ class GeminiProvider(EvaluationProvider):
             return ProviderGeneratedActivity.model_validate_json(content)
         except (httpx.HTTPError, KeyError, TypeError, ValueError, ValidationError) as exception:
             raise ProviderError("Gemini returned an invalid activity.") from exception
+
+    async def synthesize_speech(
+        self,
+        transcript: str,
+        language: str,
+        speech_rate: float,
+    ) -> tuple[str, str]:
+        pace = f"at approximately {speech_rate:.2f} times normal conversational speed"
+        payload = {
+            "contents": [
+                {
+                    "role": "user",
+                    "parts": [
+                        {
+                            "text": transcript,
+                            "speech_metadata": {
+                                "style": "Speak "
+                                f"{pace} in clear {language} English for a language learner."
+                            },
+                        }
+                    ],
+                }
+            ],
+            "generationConfig": {
+                "responseModalities": ["AUDIO"],
+                "speechConfig": {
+                    "voiceConfig": {"voice": self.voice},
+                    "languageCode": language,
+                },
+            },
+        }
+
+        try:
+            async with httpx.AsyncClient(
+                timeout=self.timeout_seconds,
+                transport=self.transport,
+            ) as client:
+                response = await self._post_with_retry(client, payload)
+                response.raise_for_status()
+                audio_base64, mime_type = self._extract_audio(response.json())
+                decoded_audio = base64.b64decode(audio_base64, validate=True)
+                if len(decoded_audio) < 44:
+                    raise ValueError("Gemini returned an empty audio file.")
+                return audio_base64, mime_type
+        except (
+            binascii.Error,
+            httpx.HTTPError,
+            KeyError,
+            TypeError,
+            ValueError,
+        ) as exception:
+            raise ProviderError("Gemini returned invalid speech audio.") from exception
 
     async def _generate_json(
         self,
@@ -218,3 +274,19 @@ class GeminiProvider(EvaluationProvider):
         if not text_parts:
             raise ValueError("Gemini returned no text content.")
         return "".join(text_parts)
+
+    @staticmethod
+    def _extract_audio(payload: Mapping[str, Any]) -> tuple[str, str]:
+        parts = payload["candidates"][0]["content"]["parts"]
+        for part in parts:
+            inline_data = part.get("inlineData") or part.get("inline_data")
+            if inline_data and inline_data.get("data"):
+                return (
+                    str(inline_data["data"]),
+                    str(
+                        inline_data.get("mimeType")
+                        or inline_data.get("mime_type")
+                        or "audio/wav"
+                    ),
+                )
+        raise ValueError("Gemini returned no audio content.")

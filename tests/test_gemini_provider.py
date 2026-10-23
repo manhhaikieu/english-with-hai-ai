@@ -1,3 +1,4 @@
+import base64
 import json
 
 import httpx
@@ -80,3 +81,47 @@ async def test_gemini_provider_hides_upstream_error() -> None:
 
     with pytest.raises(ProviderError, match="Gemini returned an invalid evaluation"):
         await build_provider(transport).evaluate("system prompt", "user prompt")
+
+
+async def test_gemini_provider_requests_wav_speech() -> None:
+    wav_data = base64.b64encode(b"RIFF" + (b"\x00" * 60)).decode()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        payload = json.loads(request.content)
+        assert payload["generationConfig"]["responseModalities"] == ["AUDIO"]
+        assert payload["generationConfig"]["speechConfig"]["voiceConfig"] == {
+            "voice": "Kore"
+        }
+        assert payload["contents"][0]["parts"][0]["text"] == "Hi, I am Anna."
+        assert "0.75 times normal conversational speed" in (
+            payload["contents"][0]["parts"][0]["speech_metadata"]["style"]
+        )
+        return httpx.Response(
+            200,
+            json={
+                "candidates": [
+                    {
+                        "content": {
+                            "parts": [
+                                {
+                                    "inlineData": {
+                                        "data": wav_data,
+                                        "mimeType": "audio/wav",
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                ]
+            },
+        )
+
+    provider = build_provider(httpx.MockTransport(handler))
+    audio_base64, mime_type = await provider.synthesize_speech(
+        "Hi, I am Anna.",
+        "en-US",
+        0.75,
+    )
+
+    assert audio_base64 == wav_data
+    assert mime_type == "audio/wav"

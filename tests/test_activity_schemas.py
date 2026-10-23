@@ -4,7 +4,9 @@ from pydantic import ValidationError
 from app.schemas.activity import (
     ActivityEvaluationRequest,
     ActivityGenerationRequest,
+    GeneratedActivityData,
     GeneratedQuestion,
+    ProviderGeneratedActivity,
     ReadingEvaluationRequest,
 )
 
@@ -82,3 +84,19 @@ def test_reading_evaluation_requires_reading_content() -> None:
     )
 
     assert request.questions[0].answer == "Saturday"
+
+
+def test_listening_activity_requires_transcript_and_questions() -> None:
+    with pytest.raises(ValidationError):
+        GeneratedActivityData(
+            skill="listening",
+            activity_type="listen_and_choose",
+            level="A1",
+            topic="Introductions",
+            content=ProviderGeneratedActivity(
+                title="Chào hỏi",
+                instruction="Nghe và chọn đáp án.",
+                transcript="",
+                questions=[],
+            ),
+        )

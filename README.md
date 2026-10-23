@@ -27,6 +27,8 @@ AI_ENVIRONMENT=development
 AI_INTERNAL_API_KEY=replace-with-a-long-random-secret
 AI_GEMINI_API_KEY=replace-with-your-gemini-api-key
 AI_GEMINI_MODEL=gemini-3.5-flash-lite
+AI_GEMINI_TTS_MODEL=gemini-3.8-flash-lite-tts
+AI_GEMINI_TTS_VOICE=Kore
 AI_GEMINI_BASE_URL=https://generativelanguage.googleapis.com/v1beta
 AI_GEMINI_TIMEOUT_SECONDS=20
 AI_GEMINI_MAX_OUTPUT_TOKENS=1200
@@ -47,6 +49,7 @@ tier and low latency; quotas and data-use terms are controlled by Google.
 - `POST /api/v1/reading/generate`
 - `POST /api/v1/reading/evaluate`
 - `POST /api/v1/listening/generate`
+- `POST /api/v1/listening/speech`
 - `POST /api/v1/writing/generate`
 - `POST /api/v1/speaking/generate`
 - `POST /api/v1/writing/evaluate`
@@ -85,6 +88,10 @@ AI_API_TIMEOUT=30
 
 The generic `AI_API_*` settings are used by four-skill activity generation. During migration,
 Yii can reuse the legacy Writing internal key when `AI_API_INTERNAL_KEY` is not set.
+
+Listening speech uses Gemini TTS. Yii stores the returned audio in its private runtime cache and
+streams it to authenticated learners, so repeated playback does not call Gemini again. Keep
+`AI_GEMINI_TTS_MODEL` and `AI_GEMINI_TTS_VOICE` aligned with the Yii listening-audio settings.
 
 Keep the endpoint on a private network in production. The browser must call Yii; it must never
 call this service or an LLM provider directly.

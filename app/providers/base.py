@@ -27,3 +27,12 @@ class EvaluationProvider(ABC):
     ) -> ProviderGeneratedActivity:
         """Return one schema-validated activity."""
         raise ProviderError("The configured provider does not support activity generation.")
+
+    async def synthesize_speech(
+        self,
+        transcript: str,
+        language: str,
+        speech_rate: float,
+    ) -> tuple[str, str]:
+        """Return base64-encoded audio and its MIME type."""
+        raise ProviderError("The configured provider does not support speech synthesis.")

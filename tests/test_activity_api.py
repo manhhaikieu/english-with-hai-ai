@@ -38,6 +38,40 @@ class ActivityProvider(EvaluationProvider):
         )
 
 
+class ListeningActivityProvider(EvaluationProvider):
+    name = "fake"
+    model = "fake-listening-model"
+
+    async def evaluate(self, system_prompt: str, user_prompt: str) -> ProviderEvaluation:
+        raise AssertionError("Writing evaluation should not be called.")
+
+    async def generate_activity(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+    ) -> ProviderGeneratedActivity:
+        assert "natural spoken transcript" in system_prompt
+        assert '"exercise_mode": "comprehension_and_dictation"' in user_prompt
+        return ProviderGeneratedActivity(
+            title="Đặt món tại quán cà phê",
+            instruction="Nghe hội thoại, chọn đáp án và chép lại nội dung.",
+            transcript=(
+                "Good morning. Could I have a small coffee and a cheese sandwich, please? "
+                "Of course. Would you like your coffee with milk? Yes, please."
+            ),
+            speech_rate=0.75,
+            questions=[
+                {
+                    "id": "q1",
+                    "prompt": "What food does the customer order?",
+                    "options": ["A cheese sandwich", "A salad", "A bowl of soup"],
+                    "answer": "A cheese sandwich",
+                    "explanation": "Khách gọi một chiếc bánh mì kẹp phô mai.",
+                }
+            ],
+        )
+
+
 async def test_generate_b1_activity_returns_valid_envelope() -> None:
     settings = Settings(
         environment="test",
@@ -102,6 +136,44 @@ async def test_generate_rejects_mismatched_path_skill() -> None:
 
     assert response.status_code == 400
     assert response.json()["error"]["code"] == "invalid_request"
+
+
+async def test_generate_listening_returns_transcript_and_questions() -> None:
+    settings = Settings(
+        environment="test",
+        internal_api_key="test-internal-key",
+        gemini_api_key="test-gemini-key",
+        gemini_model="test-model",
+    )
+    application = create_app(
+        settings=settings,
+        activity_generator=ActivityGenerator(ListeningActivityProvider()),
+    )
+    transport = ASGITransport(app=application)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.post(
+            "/api/v1/listening/generate",
+            headers={"Authorization": "Bearer test-internal-key"},
+            json={
+                "request_id": "93d4cb7f-f43d-4a54-bec8-c8d8c65f2341",
+                "skill": "listening",
+                "activity_type": "listen_and_choose",
+                "level": "A2",
+                "topic": "Ordering food",
+                "locale": "vi-VN",
+                "constraints": {
+                    "question_count": 1,
+                    "exercise_mode": "comprehension_and_dictation",
+                },
+            },
+        )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["data"]["skill"] == "listening"
+    assert payload["data"]["content"]["transcript"].startswith("Good morning")
+    assert payload["data"]["content"]["speech_rate"] == 0.75
+    assert payload["data"]["content"]["questions"][0]["answer"] == "A cheese sandwich"
 
 
 async def test_evaluate_reading_scores_and_explains_each_question() -> None:

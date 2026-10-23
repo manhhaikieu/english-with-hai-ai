@@ -2,7 +2,7 @@ import json
 
 from app.schemas.activity import ActivityGenerationRequest
 
-PROMPT_VERSION = "activity-generate-v1"
+PROMPT_VERSION = "activity-generate-v2"
 
 SYSTEM_PROMPT = """
 You create practical English activities for Vietnamese learners.
@@ -19,7 +19,12 @@ Skill requirements:
 - reading: include a passage and exactly constraints.question_count multiple-choice questions when
   that constraint is supplied. Every question needs a concise explanation of why its answer is
   correct. Write explanations in Vietnamese for vi-VN and English for en-US.
-- listening: include a natural spoken transcript and at least one multiple-choice question.
+- listening: include a natural spoken transcript and exactly constraints.question_count
+  multiple-choice questions when that constraint is supplied. The transcript must sound natural
+  when read aloud, contain 35-60 words for A1-A2, 60-100 words for B1-B2, and 90-130 words for
+  C1. Set speech_rate to constraints.target_speech_rate when supplied. Every question needs a
+  concise explanation in the requested locale. Do not place the
+  transcript inside the title, instruction, question, option, or explanation.
 - writing: include a Vietnamese source_text, an English reference_answer, and focus_words.
 - speaking: include an English prompt and target_seconds between 30 and 120.
 

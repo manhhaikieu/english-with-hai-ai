@@ -84,6 +84,7 @@ class ProviderGeneratedActivity(StrictModel):
     instruction: str = Field(min_length=1, max_length=500)
     passage: str = Field(default="", max_length=3_000)
     transcript: str = Field(default="", max_length=3_000)
+    speech_rate: float = Field(default=1.0, ge=0.5, le=1.5)
     source_text: str = Field(default="", max_length=2_000)
     focus_words: list[str] = Field(default_factory=list, max_length=12)
     reference_answer: str = Field(default="", max_length=2_000)

@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     internal_api_key: SecretStr = SecretStr("development-only-change-me")
     gemini_api_key: SecretStr | None = None
     gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_tts_model: str = "gemini-3.8-flash-lite-tts"
+    gemini_tts_voice: str = "Kore"
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
     gemini_timeout_seconds: float = 20.0
     gemini_max_output_tokens: int = Field(default=1_200, ge=16, le=8_000)

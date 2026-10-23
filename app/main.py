@@ -1,9 +1,10 @@
 from fastapi import FastAPI
 
 from app.api.errors import install_exception_handlers
-from app.api.routes import activities, health, system, writing
+from app.api.routes import activities, health, speech, system, writing
 from app.core.config import Settings, get_settings
 from app.services.activity_generator import ActivityGenerator
+from app.services.speech_synthesizer import SpeechSynthesizer
 from app.services.writing_evaluator import WritingEvaluator
 
 
@@ -11,6 +12,7 @@ def create_app(
     settings: Settings | None = None,
     evaluator: WritingEvaluator | None = None,
     activity_generator: ActivityGenerator | None = None,
+    speech_synthesizer: SpeechSynthesizer | None = None,
 ) -> FastAPI:
     resolved_settings = settings or get_settings()
     application = FastAPI(
@@ -22,10 +24,12 @@ def create_app(
     application.state.settings = resolved_settings
     application.state.evaluator = evaluator
     application.state.activity_generator = activity_generator
+    application.state.speech_synthesizer = speech_synthesizer
     install_exception_handlers(application)
     application.include_router(health.router)
     application.include_router(system.router)
     application.include_router(activities.router)
+    application.include_router(speech.router)
     application.include_router(writing.router)
     return application
 
