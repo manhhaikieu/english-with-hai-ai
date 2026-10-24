@@ -17,8 +17,9 @@ class ContractStubProvider(EvaluationProvider):
                 "subscores": {
                     "meaning": 30,
                     "grammar": 20,
-                    "naturalness": 14,
-                    "vocabulary": 8,
+                    "vocabulary": 12,
+                    "naturalness": 13,
+                    "coherence": 8,
                     "mechanics": 5,
                 },
                 "strengths": [
@@ -30,6 +31,7 @@ class ContractStubProvider(EvaluationProvider):
                         "message": "Cần thêm mạo từ trước danh từ.",
                         "span": "key",
                         "replacement": "the key",
+                        "code": "grammar.article",
                     }
                 ],
             }

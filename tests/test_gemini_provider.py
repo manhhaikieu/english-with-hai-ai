@@ -40,10 +40,11 @@ async def test_gemini_provider_requests_structured_json() -> None:
                                 {
                                     "text": """{
                                         "subscores": {
-                                            "meaning": 31,
-                                            "grammar": 24,
-                                            "naturalness": 15,
-                                            "vocabulary": 8,
+                                            "meaning": 27,
+                                            "grammar": 21,
+                                            "vocabulary": 10,
+                                            "naturalness": 12,
+                                            "coherence": 8,
                                             "mechanics": 5
                                         },
                                         "strengths": [{
@@ -54,7 +55,8 @@ async def test_gemini_provider_requests_structured_json() -> None:
                                             "category": "grammar",
                                             "message": "Thêm mạo từ trước danh từ.",
                                             "span": "key",
-                                            "replacement": "the key"
+                                            "replacement": "the key",
+                                            "code": "grammar.article"
                                         }]
                                     }"""
                                 }
@@ -89,12 +91,11 @@ async def test_gemini_provider_requests_wav_speech() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         payload = json.loads(request.content)
         assert payload["generationConfig"]["responseModalities"] == ["AUDIO"]
-        assert payload["generationConfig"]["speechConfig"]["voiceConfig"] == {
-            "voice": "Kore"
-        }
+        assert payload["generationConfig"]["speechConfig"]["voiceConfig"] == {"voice": "Kore"}
         assert payload["contents"][0]["parts"][0]["text"] == "Hi, I am Anna."
-        assert "0.75 times normal conversational speed" in (
-            payload["contents"][0]["parts"][0]["speech_metadata"]["style"]
+        assert (
+            "0.75 times normal conversational speed"
+            in (payload["contents"][0]["parts"][0]["speech_metadata"]["style"])
         )
         return httpx.Response(
             200,

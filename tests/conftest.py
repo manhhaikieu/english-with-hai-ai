@@ -7,7 +7,7 @@ from httpx import ASGITransport, AsyncClient
 from app.core.config import Settings
 from app.main import create_app
 from app.providers.base import EvaluationProvider
-from app.schemas.writing import ProviderEvaluation
+from app.schemas.writing import ProviderEvaluation, ProviderWritingHint
 from app.services.writing_evaluator import WritingEvaluator
 
 
@@ -25,16 +25,24 @@ class FakeProvider(EvaluationProvider):
         self.user_prompt = user_prompt
         return self.result
 
+    async def generate_writing_hint(
+        self, system_prompt: str, user_prompt: str
+    ) -> ProviderWritingHint:
+        self.system_prompt = system_prompt
+        self.user_prompt = user_prompt
+        return ProviderWritingHint(hint="Hãy dùng trạng từ tần suất trước động từ chính.")
+
 
 @pytest.fixture
 def provider_result() -> ProviderEvaluation:
     return ProviderEvaluation.model_validate(
         {
             "subscores": {
-                "meaning": 31,
-                "grammar": 24,
-                "naturalness": 15,
-                "vocabulary": 8,
+                "meaning": 27,
+                "grammar": 21,
+                "vocabulary": 10,
+                "naturalness": 12,
+                "coherence": 8,
                 "mechanics": 5,
             },
             "strengths": [{"category": "meaning", "message": "Bạn đã truyền đạt đúng ý chính."}],
@@ -44,6 +52,7 @@ def provider_result() -> ProviderEvaluation:
                     "message": "Thêm mạo từ trước danh từ.",
                     "span": "key",
                     "replacement": "the key",
+                    "code": "grammar.article",
                 }
             ],
         }

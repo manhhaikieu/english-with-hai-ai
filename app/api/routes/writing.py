@@ -4,8 +4,15 @@ from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.api.dependencies import get_writing_evaluator
 from app.core.security import verify_internal_api_key
+from app.prompts.writing_hint_v1 import PROMPT_VERSION as HINT_PROMPT_VERSION
 from app.providers.base import ProviderError
-from app.schemas.writing import WritingEvaluationRequest, WritingEvaluationResponse
+from app.schemas.common import ApiMetadata, ApiSuccessResponse
+from app.schemas.writing import (
+    WritingEvaluationRequest,
+    WritingEvaluationResponse,
+    WritingHintData,
+    WritingHintRequest,
+)
 from app.services.writing_evaluator import WritingEvaluator
 
 router = APIRouter(
@@ -27,3 +34,27 @@ async def evaluate_writing(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="The AI evaluation provider is temporarily unavailable.",
         ) from exception
+
+
+@router.post("/hint", response_model=ApiSuccessResponse[WritingHintData])
+async def writing_hint(
+    payload: WritingHintRequest,
+    evaluator: Annotated[WritingEvaluator, Depends(get_writing_evaluator)],
+) -> ApiSuccessResponse[WritingHintData]:
+    try:
+        data = await evaluator.hint(payload)
+    except ProviderError as exception:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="The AI hint provider is temporarily unavailable.",
+        ) from exception
+
+    return ApiSuccessResponse[WritingHintData](
+        data=data,
+        metadata=ApiMetadata(
+            request_id=payload.request_id,
+            provider=evaluator.provider.name,
+            model=evaluator.provider.model,
+            prompt_version=HINT_PROMPT_VERSION,
+        ),
+    )

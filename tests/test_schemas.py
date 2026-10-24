@@ -9,10 +9,11 @@ def test_provider_cannot_exceed_rubric_score_limits() -> None:
         ProviderEvaluation.model_validate(
             {
                 "subscores": {
-                    "meaning": 36,
-                    "grammar": 30,
-                    "naturalness": 20,
-                    "vocabulary": 10,
+                    "meaning": 31,
+                    "grammar": 25,
+                    "vocabulary": 15,
+                    "naturalness": 15,
+                    "coherence": 10,
                     "mechanics": 5,
                 },
                 "strengths": [],
@@ -26,10 +27,11 @@ def test_provider_cannot_return_complete_suggested_answer_field() -> None:
         ProviderEvaluation.model_validate(
             {
                 "subscores": {
-                    "meaning": 35,
-                    "grammar": 30,
-                    "naturalness": 20,
-                    "vocabulary": 10,
+                    "meaning": 30,
+                    "grammar": 25,
+                    "vocabulary": 15,
+                    "naturalness": 15,
+                    "coherence": 10,
                     "mechanics": 5,
                 },
                 "strengths": [],
@@ -44,10 +46,11 @@ def test_provider_requires_improvement_when_score_is_below_95() -> None:
         ProviderEvaluation.model_validate(
             {
                 "subscores": {
-                    "meaning": 35,
+                    "meaning": 30,
                     "grammar": 25,
-                    "naturalness": 19,
-                    "vocabulary": 10,
+                    "vocabulary": 15,
+                    "naturalness": 10,
+                    "coherence": 9,
                     "mechanics": 5,
                 },
                 "strengths": [],

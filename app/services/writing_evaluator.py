@@ -2,12 +2,20 @@ import re
 from time import monotonic
 
 from app.prompts.writing_evaluation_v1 import PROMPT_VERSION, SYSTEM_PROMPT, build_user_prompt
+from app.prompts.writing_hint_v1 import (
+    SYSTEM_PROMPT as HINT_SYSTEM_PROMPT,
+)
+from app.prompts.writing_hint_v1 import (
+    build_user_prompt as build_hint_user_prompt,
+)
 from app.providers.base import EvaluationProvider, ProviderError
 from app.schemas.writing import (
     EvaluationMetadata,
     ProviderEvaluation,
     WritingEvaluationRequest,
     WritingEvaluationResponse,
+    WritingHintData,
+    WritingHintRequest,
 )
 
 
@@ -41,6 +49,13 @@ class WritingEvaluator:
                 latency_ms=latency_ms,
             ),
         )
+
+    async def hint(self, payload: WritingHintRequest) -> WritingHintData:
+        result = await self.provider.generate_writing_hint(
+            HINT_SYSTEM_PROMPT,
+            build_hint_user_prompt(payload),
+        )
+        return WritingHintData(level=payload.hint_level, hint=result.hint)
 
     def _validate_feedback_locale(
         self,

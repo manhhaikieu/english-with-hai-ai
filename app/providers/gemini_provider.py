@@ -9,22 +9,30 @@ from pydantic import ValidationError
 
 from app.providers.base import EvaluationProvider, ProviderError
 from app.schemas.activity import ProviderGeneratedActivity
-from app.schemas.writing import ProviderEvaluation
+from app.schemas.writing import ProviderEvaluation, ProviderWritingHint
 
-FEEDBACK_CATEGORIES = ["meaning", "grammar", "naturalness", "vocabulary", "mechanics"]
+FEEDBACK_CATEGORIES = ["meaning", "grammar", "vocabulary", "naturalness", "coherence", "mechanics"]
 GEMINI_EVALUATION_SCHEMA = {
     "type": "object",
     "properties": {
         "subscores": {
             "type": "object",
             "properties": {
-                "meaning": {"type": "integer", "minimum": 0, "maximum": 35},
-                "grammar": {"type": "integer", "minimum": 0, "maximum": 30},
-                "naturalness": {"type": "integer", "minimum": 0, "maximum": 20},
-                "vocabulary": {"type": "integer", "minimum": 0, "maximum": 10},
+                "meaning": {"type": "integer", "minimum": 0, "maximum": 30},
+                "grammar": {"type": "integer", "minimum": 0, "maximum": 25},
+                "vocabulary": {"type": "integer", "minimum": 0, "maximum": 15},
+                "naturalness": {"type": "integer", "minimum": 0, "maximum": 15},
+                "coherence": {"type": "integer", "minimum": 0, "maximum": 10},
                 "mechanics": {"type": "integer", "minimum": 0, "maximum": 5},
             },
-            "required": ["meaning", "grammar", "naturalness", "vocabulary", "mechanics"],
+            "required": [
+                "meaning",
+                "grammar",
+                "vocabulary",
+                "naturalness",
+                "coherence",
+                "mechanics",
+            ],
         },
         "strengths": {
             "type": "array",
@@ -48,12 +56,19 @@ GEMINI_EVALUATION_SCHEMA = {
                     "message": {"type": "string"},
                     "span": {"type": "string"},
                     "replacement": {"type": "string"},
+                    "code": {"type": "string"},
                 },
-                "required": ["category", "message", "span", "replacement"],
+                "required": ["category", "message", "span", "replacement", "code"],
             },
         },
     },
     "required": ["subscores", "strengths", "improvements"],
+}
+
+GEMINI_WRITING_HINT_SCHEMA = {
+    "type": "object",
+    "properties": {"hint": {"type": "string"}},
+    "required": ["hint"],
 }
 
 GEMINI_ACTIVITY_SCHEMA = {
@@ -71,6 +86,8 @@ GEMINI_ACTIVITY_SCHEMA = {
         },
         "reference_answer": {"type": "string"},
         "prompt": {"type": "string"},
+        "word_limit_min": {"type": "integer", "minimum": 0, "maximum": 2_000},
+        "word_limit_max": {"type": "integer", "minimum": 0, "maximum": 2_000},
         "target_seconds": {"type": "integer", "minimum": 0, "maximum": 300},
         "questions": {
             "type": "array",
@@ -102,6 +119,8 @@ GEMINI_ACTIVITY_SCHEMA = {
         "focus_words",
         "reference_answer",
         "prompt",
+        "word_limit_min",
+        "word_limit_max",
         "target_seconds",
         "questions",
     ],
@@ -157,6 +176,21 @@ class GeminiProvider(EvaluationProvider):
             return ProviderGeneratedActivity.model_validate_json(content)
         except (httpx.HTTPError, KeyError, TypeError, ValueError, ValidationError) as exception:
             raise ProviderError("Gemini returned an invalid activity.") from exception
+
+    async def generate_writing_hint(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+    ) -> ProviderWritingHint:
+        try:
+            content = await self._generate_json(
+                system_prompt,
+                user_prompt,
+                GEMINI_WRITING_HINT_SCHEMA,
+            )
+            return ProviderWritingHint.model_validate_json(content)
+        except (httpx.HTTPError, KeyError, TypeError, ValueError, ValidationError) as exception:
+            raise ProviderError("Gemini returned an invalid writing hint.") from exception
 
     async def synthesize_speech(
         self,
@@ -283,10 +317,6 @@ class GeminiProvider(EvaluationProvider):
             if inline_data and inline_data.get("data"):
                 return (
                     str(inline_data["data"]),
-                    str(
-                        inline_data.get("mimeType")
-                        or inline_data.get("mime_type")
-                        or "audio/wav"
-                    ),
+                    str(inline_data.get("mimeType") or inline_data.get("mime_type") or "audio/wav"),
                 )
         raise ValueError("Gemini returned no audio content.")

@@ -89,6 +89,8 @@ class ProviderGeneratedActivity(StrictModel):
     focus_words: list[str] = Field(default_factory=list, max_length=12)
     reference_answer: str = Field(default="", max_length=2_000)
     prompt: str = Field(default="", max_length=1_000)
+    word_limit_min: int = Field(default=0, ge=0, le=2_000)
+    word_limit_max: int = Field(default=0, ge=0, le=2_000)
     target_seconds: int = Field(default=0, ge=0, le=300)
     questions: list[GeneratedQuestion] = Field(default_factory=list, max_length=5)
 
@@ -107,10 +109,23 @@ class GeneratedActivityData(StrictModel):
             raise ValueError("A reading activity requires a passage and questions.")
         if self.skill == "listening" and (not content.transcript or not content.questions):
             raise ValueError("A listening activity requires a transcript and questions.")
-        if self.skill == "writing" and (
-            not content.source_text or not content.reference_answer or not content.focus_words
-        ):
-            raise ValueError("A writing activity requires source text, an answer, and focus words.")
+        if self.skill == "writing":
+            if self.activity_type == "paragraph":
+                if (
+                    not content.prompt
+                    or not content.reference_answer
+                    or not content.focus_words
+                    or content.word_limit_min <= 0
+                    or content.word_limit_max < content.word_limit_min
+                ):
+                    raise ValueError(
+                        "A paragraph activity requires a prompt, answer, focus words, "
+                        "and word range."
+                    )
+            elif not content.source_text or not content.reference_answer or not content.focus_words:
+                raise ValueError(
+                    "A writing activity requires source text, an answer, and focus words."
+                )
         if self.skill == "speaking" and (not content.prompt or content.target_seconds <= 0):
             raise ValueError("A speaking activity requires a prompt and target duration.")
         return self

@@ -36,9 +36,9 @@ class ReadingEvaluator:
             explanation = question.explanation.strip()
             if not explanation:
                 explanation = (
-                    f'Đáp án đúng là “{question.answer}”.'
+                    f"Đáp án đúng là “{question.answer}”."
                     if payload.locale == "vi-VN"
-                    else f'The correct answer is “{question.answer}”.'
+                    else f"The correct answer is “{question.answer}”."
                 )
 
             results.append(
