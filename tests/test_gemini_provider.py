@@ -126,3 +126,34 @@ async def test_gemini_provider_requests_wav_speech() -> None:
 
     assert audio_base64 == wav_data
     assert mime_type == "audio/wav"
+
+
+async def test_gemini_provider_sends_inline_audio_for_transcription() -> None:
+    audio_base64 = base64.b64encode(b"RIFF" + (b"\x00" * 60)).decode()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        payload = json.loads(request.content)
+        audio_part = payload["contents"][0]["parts"][1]["inlineData"]
+        assert audio_part == {"mimeType": "audio/wav", "data": audio_base64}
+        assert payload["generationConfig"]["responseFormat"]["text"]["schema"] == {
+            "type": "object",
+            "properties": {"transcript": {"type": "string"}},
+            "required": ["transcript"],
+        }
+        return httpx.Response(
+            200,
+            json={
+                "candidates": [
+                    {"content": {"parts": [{"text": '{"transcript":"Hello world."}'}]}}
+                ]
+            },
+        )
+
+    result = await build_provider(httpx.MockTransport(handler)).transcribe_audio(
+        audio_base64,
+        "audio/wav",
+        "transcribe faithfully",
+        "transcribe this recording",
+    )
+
+    assert result.transcript == "Hello world."

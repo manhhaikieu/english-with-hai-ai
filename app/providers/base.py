@@ -1,6 +1,7 @@
 from abc import ABC, abstractmethod
 
 from app.schemas.activity import ProviderGeneratedActivity
+from app.schemas.speaking import ProviderSpeakingEvaluation, ProviderTranscription
 from app.schemas.writing import ProviderEvaluation, ProviderWritingHint
 
 
@@ -44,3 +45,21 @@ class EvaluationProvider(ABC):
     ) -> ProviderWritingHint:
         """Return one progressive hint without a complete model answer."""
         raise ProviderError("The configured provider does not support writing hints.")
+
+    async def transcribe_audio(
+        self,
+        audio_base64: str,
+        mime_type: str,
+        system_prompt: str,
+        user_prompt: str,
+    ) -> ProviderTranscription:
+        """Return a faithful transcript for one learner recording."""
+        raise ProviderError("The configured provider does not support speech transcription.")
+
+    async def evaluate_speaking(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+    ) -> ProviderSpeakingEvaluation:
+        """Evaluate a confirmed transcript without claiming phoneme-level accuracy."""
+        raise ProviderError("The configured provider does not support speaking evaluation.")

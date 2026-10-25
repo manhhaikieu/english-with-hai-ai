@@ -30,7 +30,11 @@ Skill requirements:
 - writing paragraph: include an English prompt, an internal English reference_answer, focus_words,
   and word_limit_min/word_limit_max copied from constraints. Keep source_text empty. The reference
   answer is used for evaluation and must never be presented as a default hint.
-- speaking: include an English prompt and target_seconds between 30 and 120.
+- speaking short_answer: include one open English prompt and target_seconds between 30 and 120.
+- speaking read_aloud: include a natural English source_text appropriate for the requested level,
+  repeat that text in prompt for display compatibility, and set target_seconds between 30 and 120.
+- speaking role_play: include the learner's role, the situation, and the other speaker's opening
+  line in the English prompt; set target_seconds between 30 and 120.
 
 For every multiple-choice question, answer must exactly match one option. Questions must test a
 mix of main idea, explicit details, inference, and vocabulary in context when the level permits.

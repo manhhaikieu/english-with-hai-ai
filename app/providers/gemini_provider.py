@@ -9,6 +9,7 @@ from pydantic import ValidationError
 
 from app.providers.base import EvaluationProvider, ProviderError
 from app.schemas.activity import ProviderGeneratedActivity
+from app.schemas.speaking import ProviderSpeakingEvaluation, ProviderTranscription
 from app.schemas.writing import ProviderEvaluation, ProviderWritingHint
 
 FEEDBACK_CATEGORIES = ["meaning", "grammar", "vocabulary", "naturalness", "coherence", "mechanics"]
@@ -69,6 +70,52 @@ GEMINI_WRITING_HINT_SCHEMA = {
     "type": "object",
     "properties": {"hint": {"type": "string"}},
     "required": ["hint"],
+}
+
+GEMINI_TRANSCRIPTION_SCHEMA = {
+    "type": "object",
+    "properties": {"transcript": {"type": "string"}},
+    "required": ["transcript"],
+}
+
+GEMINI_SPEAKING_EVALUATION_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "scores": {
+            "type": "object",
+            "properties": {
+                "content": {"type": "integer", "minimum": 0, "maximum": 40},
+                "grammar": {"type": "integer", "minimum": 0, "maximum": 25},
+                "vocabulary": {"type": "integer", "minimum": 0, "maximum": 20},
+            },
+            "required": ["content", "grammar", "vocabulary"],
+        },
+        "strengths": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+                "type": "object",
+                "properties": {
+                    "category": {"type": "string", "enum": ["content", "grammar", "vocabulary"]},
+                    "message": {"type": "string"},
+                },
+                "required": ["category", "message"],
+            },
+        },
+        "improvements": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+                "type": "object",
+                "properties": {
+                    "category": {"type": "string", "enum": ["content", "grammar", "vocabulary"]},
+                    "message": {"type": "string"},
+                },
+                "required": ["category", "message"],
+            },
+        },
+    },
+    "required": ["scores", "strengths", "improvements"],
 }
 
 GEMINI_ACTIVITY_SCHEMA = {
@@ -192,6 +239,51 @@ class GeminiProvider(EvaluationProvider):
         except (httpx.HTTPError, KeyError, TypeError, ValueError, ValidationError) as exception:
             raise ProviderError("Gemini returned an invalid writing hint.") from exception
 
+    async def transcribe_audio(
+        self,
+        audio_base64: str,
+        mime_type: str,
+        system_prompt: str,
+        user_prompt: str,
+    ) -> ProviderTranscription:
+        payload = {
+            "system_instruction": {"parts": [{"text": system_prompt}]},
+            "contents": [{
+                "role": "user",
+                "parts": [
+                    {"text": user_prompt},
+                    {"inlineData": {"mimeType": mime_type, "data": audio_base64}},
+                ],
+            }],
+            "generationConfig": {
+                "maxOutputTokens": self.max_output_tokens,
+                "thinkingConfig": {"thinkingLevel": "MINIMAL"},
+                "responseFormat": {
+                    "text": {"mimeType": "APPLICATION_JSON", "schema": GEMINI_TRANSCRIPTION_SCHEMA}
+                },
+            },
+        }
+        try:
+            content = await self._send_json_payload(payload)
+            return ProviderTranscription.model_validate_json(content)
+        except (httpx.HTTPError, KeyError, TypeError, ValueError, ValidationError) as exception:
+            raise ProviderError("Gemini returned an invalid transcript.") from exception
+
+    async def evaluate_speaking(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+    ) -> ProviderSpeakingEvaluation:
+        try:
+            content = await self._generate_json(
+                system_prompt,
+                user_prompt,
+                GEMINI_SPEAKING_EVALUATION_SCHEMA,
+            )
+            return ProviderSpeakingEvaluation.model_validate_json(content)
+        except (httpx.HTTPError, KeyError, TypeError, ValueError, ValidationError) as exception:
+            raise ProviderError("Gemini returned an invalid speaking evaluation.") from exception
+
     async def synthesize_speech(
         self,
         transcript: str,
@@ -270,6 +362,9 @@ class GeminiProvider(EvaluationProvider):
             },
         }
 
+        return await self._send_json_payload(payload)
+
+    async def _send_json_payload(self, payload: Mapping[str, Any]) -> str:
         async with httpx.AsyncClient(
             timeout=self.timeout_seconds,
             transport=self.transport,

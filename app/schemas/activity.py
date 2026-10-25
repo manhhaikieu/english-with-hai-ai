@@ -128,4 +128,10 @@ class GeneratedActivityData(StrictModel):
                 )
         if self.skill == "speaking" and (not content.prompt or content.target_seconds <= 0):
             raise ValueError("A speaking activity requires a prompt and target duration.")
+        if (
+            self.skill == "speaking"
+            and self.activity_type == "read_aloud"
+            and not content.source_text
+        ):
+            raise ValueError("A read-aloud activity requires source text.")
         return self

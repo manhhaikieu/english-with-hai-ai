@@ -15,10 +15,10 @@ application remains responsible for users, courses, progress, completion rules, 
 ```bash
 cp .env.example .env
 uv sync
-uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8090
+uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8091
 ```
 
-API documentation is available at `http://127.0.0.1:8090/docs` outside production.
+API documentation is available at `http://127.0.0.1:8091/docs` outside production.
 
 ## Configuration
 
@@ -77,11 +77,11 @@ Configure the web application with the same internal secret:
 
 ```text
 AI_WRITING_ENABLED=true
-AI_WRITING_ENDPOINT=http://127.0.0.1:8090/api/v1/writing/evaluate
+AI_WRITING_ENDPOINT=http://127.0.0.1:8091/api/v1/writing/evaluate
 AI_WRITING_INTERNAL_API_KEY=<same value as AI_INTERNAL_API_KEY>
 AI_WRITING_TIMEOUT=15
 AI_API_ENABLED=true
-AI_API_BASE_URL=http://127.0.0.1:8090
+AI_API_BASE_URL=http://127.0.0.1:8091
 AI_API_INTERNAL_KEY=<same value as AI_INTERNAL_API_KEY>
 AI_API_TIMEOUT=30
 ```
