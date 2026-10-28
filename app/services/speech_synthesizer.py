@@ -30,5 +30,6 @@ class SpeechSynthesizer:
             model=self.provider.model,
             prompt_version="listening-tts-v1",
             latency_ms=round((monotonic() - started_at) * 1_000),
+            **self.provider.consume_usage(),
         )
         return data, metadata

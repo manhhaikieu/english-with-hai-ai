@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 
 from app.api.errors import install_exception_handlers
-from app.api.routes import activities, health, speaking, speech, system, writing
+from app.api.routes import activities, health, speaking, speech, system, vocabulary, writing
 from app.core.config import Settings, get_settings
 from app.services.activity_generator import ActivityGenerator
 from app.services.speaking_service import SpeakingService
@@ -35,6 +35,7 @@ def create_app(
     application.include_router(speech.router)
     application.include_router(writing.router)
     application.include_router(speaking.router)
+    application.include_router(vocabulary.router)
     return application
 
 

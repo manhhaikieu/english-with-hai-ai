@@ -33,6 +33,13 @@ async def test_gemini_provider_requests_structured_json() -> None:
         return httpx.Response(
             200,
             json={
+                "usageMetadata": {
+                    "promptTokenCount": 120,
+                    "candidatesTokenCount": 45,
+                    "thoughtsTokenCount": 8,
+                    "cachedContentTokenCount": 20,
+                    "totalTokenCount": 173,
+                },
                 "candidates": [
                     {
                         "content": {
@@ -67,13 +74,22 @@ async def test_gemini_provider_requests_structured_json() -> None:
             },
         )
 
-    result = await build_provider(httpx.MockTransport(handler)).evaluate(
+    provider = build_provider(httpx.MockTransport(handler))
+    result = await provider.evaluate(
         "system prompt",
         "user prompt",
     )
 
     assert result.subscores.total == 83
     assert result.improvements[0].replacement == "the key"
+    assert provider.consume_usage() == {
+        "input_tokens": 120,
+        "output_tokens": 45,
+        "thinking_tokens": 8,
+        "cached_tokens": 20,
+        "total_tokens": 173,
+    }
+    assert provider.consume_usage() == {}
 
 
 async def test_gemini_provider_hides_upstream_error() -> None:

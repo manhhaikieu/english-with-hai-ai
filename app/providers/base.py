@@ -2,6 +2,7 @@ from abc import ABC, abstractmethod
 
 from app.schemas.activity import ProviderGeneratedActivity
 from app.schemas.speaking import ProviderSpeakingEvaluation, ProviderTranscription
+from app.schemas.vocabulary import ProviderVocabularySuggestions
 from app.schemas.writing import ProviderEvaluation, ProviderWritingHint
 
 
@@ -17,6 +18,10 @@ class EvaluationProvider(ABC):
     name: str
     model: str
 
+    def consume_usage(self) -> dict[str, int | None]:
+        """Return token usage for the current request context, then clear it."""
+        return {}
+
     @abstractmethod
     async def evaluate(self, system_prompt: str, user_prompt: str) -> ProviderEvaluation:
         """Return one schema-validated writing evaluation."""
@@ -28,6 +33,14 @@ class EvaluationProvider(ABC):
     ) -> ProviderGeneratedActivity:
         """Return one schema-validated activity."""
         raise ProviderError("The configured provider does not support activity generation.")
+
+    async def suggest_vocabulary(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+    ) -> ProviderVocabularySuggestions:
+        """Rank a supplied vocabulary pool without inventing new words."""
+        raise ProviderError("The configured provider does not support vocabulary suggestions.")
 
     async def synthesize_speech(
         self,

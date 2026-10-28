@@ -47,6 +47,7 @@ class WritingEvaluator:
                 model=self.provider.model,
                 prompt_version=PROMPT_VERSION,
                 latency_ms=latency_ms,
+                **self.provider.consume_usage(),
             ),
         )
 

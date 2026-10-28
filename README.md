@@ -28,6 +28,8 @@ AI_INTERNAL_API_KEY=replace-with-a-long-random-secret
 AI_GEMINI_API_KEY=replace-with-your-gemini-api-key
 AI_GEMINI_MODEL=gemini-3.5-flash-lite
 AI_GEMINI_TTS_MODEL=gemini-3.8-flash-lite-tts
+AI_GEMINI_ALLOWED_MODELS=gemini-3.5-flash-lite,gemini-3.5-flash,gemini-3.1-pro-preview
+AI_GEMINI_TTS_ALLOWED_MODELS=gemini-3.8-flash-lite-tts,gemini-3.8-flash-tts,gemini-3.1-flash-tts-preview
 AI_GEMINI_TTS_VOICE=Kore
 AI_GEMINI_BASE_URL=https://generativelanguage.googleapis.com/v1beta
 AI_GEMINI_TIMEOUT_SECONDS=20
@@ -36,6 +38,10 @@ AI_GEMINI_MAX_OUTPUT_TOKENS=1200
 
 `AI_GEMINI_MAX_OUTPUT_TOKENS` limits the total generated tokens for one evaluation,
 including any non-visible reasoning tokens.
+
+The two allowlists control which models an authenticated Yii admin may select at runtime through
+the `X-AI-Model` internal header. Keep the default model in its corresponding allowlist. The
+capabilities endpoint returns these names but never returns either API key.
 
 Create the key in Google AI Studio and keep it only in the untracked `.env` file. The browser and
 the Yii application never receive the Gemini key. `gemini-3.5-flash-lite` is selected for its free
@@ -53,6 +59,7 @@ tier and low latency; quotas and data-use terms are controlled by Google.
 - `POST /api/v1/writing/generate`
 - `POST /api/v1/speaking/generate`
 - `POST /api/v1/writing/evaluate`
+- `POST /api/v1/vocabulary/suggest`
 
 Every `/api/v1` endpoint requires `Authorization: Bearer <AI_INTERNAL_API_KEY>`.
 
@@ -86,7 +93,8 @@ AI_API_INTERNAL_KEY=<same value as AI_INTERNAL_API_KEY>
 AI_API_TIMEOUT=30
 ```
 
-The generic `AI_API_*` settings are used by four-skill activity generation. During migration,
+The generic `AI_API_*` settings are used by four-skill activity generation and server-side
+vocabulary ranking. During migration,
 Yii can reuse the legacy Writing internal key when `AI_API_INTERNAL_KEY` is not set.
 
 Listening speech uses Gemini TTS. Yii stores the returned audio in its private runtime cache and

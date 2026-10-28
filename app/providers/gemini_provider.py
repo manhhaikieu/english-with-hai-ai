@@ -2,6 +2,7 @@ import asyncio
 import base64
 import binascii
 from collections.abc import Mapping
+from contextvars import ContextVar
 from typing import Any
 
 import httpx
@@ -10,6 +11,7 @@ from pydantic import ValidationError
 from app.providers.base import EvaluationProvider, ProviderError
 from app.schemas.activity import ProviderGeneratedActivity
 from app.schemas.speaking import ProviderSpeakingEvaluation, ProviderTranscription
+from app.schemas.vocabulary import ProviderVocabularySuggestions
 from app.schemas.writing import ProviderEvaluation, ProviderWritingHint
 
 FEEDBACK_CATEGORIES = ["meaning", "grammar", "vocabulary", "naturalness", "coherence", "mechanics"]
@@ -173,6 +175,27 @@ GEMINI_ACTIVITY_SCHEMA = {
     ],
 }
 
+GEMINI_VOCABULARY_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "suggestions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+                "type": "object",
+                "properties": {
+                    "word": {"type": "string"},
+                    "definition_vi": {"type": "string"},
+                    "reason": {"type": "string"},
+                },
+                "required": ["word", "definition_vi", "reason"],
+            },
+        }
+    },
+    "required": ["suggestions"],
+}
+
 
 class GeminiProvider(EvaluationProvider):
     name = "gemini"
@@ -197,6 +220,15 @@ class GeminiProvider(EvaluationProvider):
         self.base_url = base_url.rstrip("/")
         self.transport = transport
         self.voice = voice
+        self._usage: ContextVar[dict[str, int | None] | None] = ContextVar(
+            f"gemini_usage_{id(self)}",
+            default=None,
+        )
+
+    def consume_usage(self) -> dict[str, int | None]:
+        usage = self._usage.get()
+        self._usage.set(None)
+        return usage or {}
 
     async def evaluate(self, system_prompt: str, user_prompt: str) -> ProviderEvaluation:
         try:
@@ -223,6 +255,21 @@ class GeminiProvider(EvaluationProvider):
             return ProviderGeneratedActivity.model_validate_json(content)
         except (httpx.HTTPError, KeyError, TypeError, ValueError, ValidationError) as exception:
             raise ProviderError("Gemini returned an invalid activity.") from exception
+
+    async def suggest_vocabulary(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+    ) -> ProviderVocabularySuggestions:
+        try:
+            content = await self._generate_json(
+                system_prompt,
+                user_prompt,
+                GEMINI_VOCABULARY_SCHEMA,
+            )
+            return ProviderVocabularySuggestions.model_validate_json(content)
+        except (httpx.HTTPError, KeyError, TypeError, ValueError, ValidationError) as exception:
+            raise ProviderError("Gemini returned invalid vocabulary suggestions.") from exception
 
     async def generate_writing_hint(
         self,
@@ -322,7 +369,9 @@ class GeminiProvider(EvaluationProvider):
             ) as client:
                 response = await self._post_with_retry(client, payload)
                 response.raise_for_status()
-                audio_base64, mime_type = self._extract_audio(response.json())
+                response_payload = response.json()
+                self._capture_usage(response_payload)
+                audio_base64, mime_type = self._extract_audio(response_payload)
                 decoded_audio = base64.b64decode(audio_base64, validate=True)
                 if len(decoded_audio) < 44:
                     raise ValueError("Gemini returned an empty audio file.")
@@ -371,7 +420,26 @@ class GeminiProvider(EvaluationProvider):
         ) as client:
             response = await self._post_with_retry(client, payload)
             response.raise_for_status()
-            return self._extract_text(response.json())
+            response_payload = response.json()
+            self._capture_usage(response_payload)
+            return self._extract_text(response_payload)
+
+    def _capture_usage(self, payload: Mapping[str, Any]) -> None:
+        usage = payload.get("usageMetadata") or payload.get("usage_metadata") or {}
+        if not isinstance(usage, Mapping):
+            self._usage.set({})
+            return
+        self._usage.set({
+            "input_tokens": self._optional_int(usage.get("promptTokenCount")),
+            "output_tokens": self._optional_int(usage.get("candidatesTokenCount")),
+            "thinking_tokens": self._optional_int(usage.get("thoughtsTokenCount")),
+            "cached_tokens": self._optional_int(usage.get("cachedContentTokenCount")),
+            "total_tokens": self._optional_int(usage.get("totalTokenCount")),
+        })
+
+    @staticmethod
+    def _optional_int(value: Any) -> int | None:
+        return int(value) if isinstance(value, (int, float)) and value >= 0 else None
 
     async def _post_with_retry(
         self,

@@ -56,5 +56,6 @@ async def writing_hint(
             provider=evaluator.provider.name,
             model=evaluator.provider.model,
             prompt_version=HINT_PROMPT_VERSION,
+            **evaluator.provider.consume_usage(),
         ),
     )

@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr | None = None
     gemini_model: str = "gemini-3.5-flash-lite"
     gemini_tts_model: str = "gemini-3.8-flash-lite-tts"
+    gemini_allowed_models: str = ""
+    gemini_tts_allowed_models: str = ""
     gemini_tts_voice: str = "Kore"
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
     gemini_timeout_seconds: float = 20.0
@@ -46,6 +48,21 @@ class Settings(BaseSettings):
     @property
     def provider_is_configured(self) -> bool:
         return bool(self.gemini_model and self.gemini_api_key is not None)
+
+    @property
+    def allowed_text_models(self) -> list[str]:
+        return self._model_list(self.gemini_allowed_models, self.gemini_model)
+
+    @property
+    def allowed_tts_models(self) -> list[str]:
+        return self._model_list(self.gemini_tts_allowed_models, self.gemini_tts_model)
+
+    @staticmethod
+    def _model_list(configured: str, default_model: str) -> list[str]:
+        models = [item.strip() for item in configured.split(",") if item.strip()]
+        if default_model and default_model not in models:
+            models.insert(0, default_model)
+        return list(dict.fromkeys(models))
 
 
 @lru_cache

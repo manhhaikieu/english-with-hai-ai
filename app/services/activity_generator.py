@@ -35,5 +35,6 @@ class ActivityGenerator:
             model=self.provider.model,
             prompt_version=PROMPT_VERSION,
             latency_ms=round((monotonic() - started_at) * 1_000),
+            **self.provider.consume_usage(),
         )
         return data, metadata

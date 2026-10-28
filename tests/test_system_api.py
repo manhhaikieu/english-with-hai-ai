@@ -30,4 +30,8 @@ async def test_capabilities_returns_v1_envelope(client: AsyncClient) -> None:
         "listening",
         "writing",
         "speaking",
+            "vocabulary",
     ]
+    assert payload["data"]["provider"] == "gemini"
+    assert payload["data"]["default_text_model"] == "test-model"
+    assert payload["data"]["text_models"][0] == "test-model"
